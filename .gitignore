@@ -3,3 +3,6 @@ dist/
 *.png
 qa.cjs
 test-output/
+
+!public/blog/
+!public/blog/**
