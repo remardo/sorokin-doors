@@ -1,0 +1,11 @@
+import{test}from'node:test';import assert from'node:assert/strict';import{cents,decimal,newProject,newItem,calculate,parseProject,csv,demo}from'../src/core.js';
+test('exact kopecks',()=>{assert.equal(cents('0,10')+cents('0.20'),30n);assert.equal(cents('10000000'),1000000000n)});
+test('reject invalid and oversized money',()=>{for(const n of ['-1','NaN','Infinity','1e3','1.001','10000001',''])assert.throws(()=>cents(n))});
+test('fractional amount rounds per door before multiplication',()=>{const p=newProject();p.rooms[0].count='3';p.rooms[0].items=[{...newItem(),qty:'0.333',price:'0.05'}];const c=calculate(p);assert.equal(c.materials,6n);assert.equal(c.rows[0].perDoor,2n)});
+test('discount applies only to selected base',()=>{const p=newProject();p.rooms[0].items=[{...newItem(),price:'100'},{...newItem('Монтаж','work'),price:'50'}];p.delivery='20';p.extra='30';p.discount='10';assert.equal(calculate(p).total,19000n);p.discountBase='work';assert.equal(calculate(p).total,19500n);p.discountBase='both';assert.equal(calculate(p).total,18500n)});
+test('100 percent never discounts delivery or extra work',()=>{const p=demo();p.discount='100';p.discountBase='both';p.extra='100';assert.equal(calculate(p).total,160000n)});
+test('invalid count and discount blocks exports',()=>{const p=newProject();p.rooms[0].count='1.5';p.discount='101';const c=calculate(p);assert.equal(c.errors.length,2);assert.throws(()=>csv(p,c))});
+test('JSON restores invalid draft strings and new identifiers',()=>{const p=newProject();p.delivery='bad';const restored=parseProject(JSON.stringify(p));assert.equal(restored.delivery,'bad');assert.notEqual(restored.rooms[0].id,p.rooms[0].id);assert(calculate(restored).errors.length)});
+test('JSON limits and schema',()=>{for(const patch of [{version:2},{rooms:[]},{discountBase:'delivery'},{rooms:Array(31).fill(newProject().rooms[0])}])assert.throws(()=>parseProject(JSON.stringify({...newProject(),...patch})))});
+test('CSV formula injection escaped',()=>{const p=newProject();p.title='=SUM(A1)';assert(csv(p,calculate(p)).includes("'=SUM(A1)"))});
+test('zero quantities and maximum decimal quantities',()=>{assert.equal(decimal('1000.000',3,1000),1000000n);assert.throws(()=>decimal('1000.001',3,1000));const p=newProject();p.rooms[0].items[0].qty='0';p.rooms[0].items[0].price='100';assert.equal(calculate(p).total,0n)});
